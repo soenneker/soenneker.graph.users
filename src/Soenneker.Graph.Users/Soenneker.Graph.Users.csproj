@@ -47,11 +47,11 @@
 
     <ItemGroup>
         <PackageReference Include="Kevlar" Version="1.5.2" />
-        <PackageReference Include="Soenneker.Exceptions.Suite" Version="11.0.708" />
+        <PackageReference Include="Soenneker.Exceptions.Suite" Version="11.0.709" />
         <PackageReference Include="Soenneker.Extensions.Enumerable" Version="11.0.705" />
-        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.826" />
+        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.827" />
         <PackageReference Include="Soenneker.Graph.Client" Version="11.0.1832" />
-        <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2559" />
+        <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2562" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
