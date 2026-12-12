@@ -2,7 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Graph;
 using Microsoft.Graph.Models;
-using Kevlar;
+using Soenneker.Utils.Retry;
 using Soenneker.Exceptions.Suite;
 using Soenneker.Extensions.Configuration;
 using Soenneker.Extensions.Enumerable;
@@ -39,11 +39,11 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         "userPrincipalName"
     ];
 
-    private static readonly Shield _retry = Shield.When<Exception>(static ex =>
-                                                        ex is not OperationCanceledException &&
-                                                        ex is not Microsoft.Graph.Models.ODataErrors.ODataError {ResponseStatusCode: 404})
-                                                   .Retry(3, Backoff.Custom(static attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)) +
-                                                       TimeSpan.FromMilliseconds(RandomUtil.Next(0, 500))));
+    private static readonly RetryPolicy _retry = new(3, Backoff.Custom(static attempt =>
+        TimeSpan.FromSeconds(Math.Pow(2, attempt)) + TimeSpan.FromMilliseconds(RandomUtil.Next(0, 500))))
+    {
+        ShouldRetry = static ex => ex is not Microsoft.Graph.Models.ODataErrors.ODataError { ResponseStatusCode: 404 }
+    };
 
     public GraphUsersUtil(IConfiguration config, ILogger<GraphUsersUtil> logger, IBackgroundQueue backgroundQueue, IGraphClientUtil graphClientUtil)
     {
@@ -167,9 +167,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
 
         try
         {
-            user = await _retry.ExecuteAsync(async token => await InternalGet(id, token)
-                                   .NoSync(), cancellationToken)
-                               .NoSync();
+            user = await _retry.RunAsync(token => InternalGet(id, token), cancellationToken).NoSync();
         }
         catch (Microsoft.Graph.Models.ODataErrors.ODataError e) when (e.ResponseStatusCode == 404)
         {
