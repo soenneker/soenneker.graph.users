@@ -48,8 +48,8 @@
     <ItemGroup>
         <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.1" />
         <PackageReference Include="Soenneker.Exceptions.Suite" Version="11.0.711" />
-        <PackageReference Include="Soenneker.Extensions.Enumerable" Version="11.0.718" />
-        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.848" />
+        <PackageReference Include="Soenneker.Extensions.Enumerable" Version="11.0.720" />
+        <PackageReference Include="Soenneker.Extensions.String" Version="11.0.849" />
         <PackageReference Include="Soenneker.Graph.Client" Version="11.0.1854" />
         <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2571" />
     </ItemGroup>
