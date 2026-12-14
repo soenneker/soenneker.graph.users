@@ -132,7 +132,8 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         if (user.Id.IsNullOrEmpty())
             throw new ArgumentException("^^ GRAPHUSERUTIL: User ID must be populated to perform update", nameof(user));
 
-        _logger.LogDebug("^^ GRAPHUSERUTIL: Updating user ({id}) ...", user.Id);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("^^ GRAPHUSERUTIL: Updating user ({id}) ...", user.Id);
 
         try
         {
@@ -144,7 +145,8 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                                        }, cancellationToken)
                                                                        .NoSync();
 
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Successfully updated user ({id})", user.Id);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("^^ GRAPHUSERUTIL: Successfully updated user ({id})", user.Id);
 
             return updatedUser;
         }
@@ -220,7 +222,8 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         if (firstPage?.Value == null)
             return [];
 
-        _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved {count} users", firstPage.Value.Count);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved {count} users", firstPage.Value.Count);
 
         var users = new List<User>(firstPage.Value.Count);
 
@@ -235,7 +238,8 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         await pageIterator.IterateAsync(cancellationToken)
                           .NoSync();
 
-        _logger.LogDebug("^^ GRAPHUSERUTIL: Finished retrieving {count} total users", users.Count);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("^^ GRAPHUSERUTIL: Finished retrieving {count} total users", users.Count);
 
         return users;
     }
@@ -311,7 +315,8 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                           .DeleteAsync(null, ct)
                                                           .NoSync();
 
-                                  s.logger.LogDebug("^^ GRAPHUSERUTIL: Deleted user ({id})", s.userId);
+                                  if (s.logger.IsEnabled(LogLevel.Debug))
+                                      s.logger.LogDebug("^^ GRAPHUSERUTIL: Deleted user ({id})", s.userId);
                               }, cancellationToken)
                               .NoSync();
     }
