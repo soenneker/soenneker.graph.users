@@ -51,7 +51,7 @@
         <PackageReference Include="Soenneker.Extensions.Enumerable" Version="11.0.725" />
         <PackageReference Include="Soenneker.Extensions.String" Version="11.0.858" />
         <PackageReference Include="Soenneker.Graph.Client" Version="11.0.1863" />
-        <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2576" />
+        <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2579" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
