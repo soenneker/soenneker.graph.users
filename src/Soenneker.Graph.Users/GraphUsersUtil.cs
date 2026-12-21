@@ -5,7 +5,6 @@ using Microsoft.Graph.Models;
 using Soenneker.Utils.Retry;
 using Soenneker.Exceptions.Suite;
 using Soenneker.Extensions.Configuration;
-using Soenneker.Extensions.Enumerable;
 using Soenneker.Extensions.String;
 using Soenneker.Extensions.Task;
 using Soenneker.Extensions.ValueTask;
@@ -15,7 +14,6 @@ using Soenneker.Utils.BackgroundQueue.Abstract;
 using Soenneker.Utils.Random;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -24,6 +22,32 @@ namespace Soenneker.Graph.Users;
 /// <inheritdoc cref="IGraphUsersUtil" />
 public sealed class GraphUsersUtil : IGraphUsersUtil
 {
+    private static readonly LogDefineOptions _debugOptions = new() { SkipEnabledCheck = true };
+    private static readonly Action<ILogger, string, Exception?> _logCreating =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Creating user {email} ...", _debugOptions);
+    private static readonly Action<ILogger, string?, Exception?> _logUpdating =
+        LoggerMessage.Define<string?>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Updating user ({id}) ...", _debugOptions);
+    private static readonly Action<ILogger, string?, Exception?> _logUpdated =
+        LoggerMessage.Define<string?>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Successfully updated user ({id})", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logMissing =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: User ({id}) was not found", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logRetrieved =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Retrieved user ({id})", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logRetrieving =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Retrieving user ({id}) ...", _debugOptions);
+    private static readonly Action<ILogger, int, Exception?> _logPage =
+        LoggerMessage.Define<int>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Retrieved {count} users", _debugOptions);
+    private static readonly Action<ILogger, int, Exception?> _logTotal =
+        LoggerMessage.Define<int>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Finished retrieving {count} total users", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logEmail =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Retrieving user ({email}) ...", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logDeleted =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "^^ GRAPHUSERUTIL: Deleted user ({id})", _debugOptions);
+    private static readonly Action<ILogger, string, Exception?> _logDelete =
+        LoggerMessage.Define<string>(LogLevel.Information, default, "^^ GRAPHUSERUTIL: Deleting user ({id}) ...");
+    private static readonly Action<ILogger, string, Exception?> _logMissingEmail =
+        LoggerMessage.Define<string>(LogLevel.Warning, default, "^^ GRAPHUSERUTIL: Could not find user ({email})");
+
     private readonly IConfiguration _config;
     private readonly ILogger<GraphUsersUtil> _logger;
     private readonly IBackgroundQueue _backgroundQueue;
@@ -69,7 +93,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
             throw new ArgumentException("^^ GRAPHUSERUTIL: Password cannot be null or empty", nameof(password));
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Creating user {email} ...", email);
+            _logCreating(_logger, email, null);
 
         var user = new User
         {
@@ -133,7 +157,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
             throw new ArgumentException("^^ GRAPHUSERUTIL: User ID must be populated to perform update", nameof(user));
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Updating user ({id}) ...", user.Id);
+            _logUpdating(_logger, user.Id, null);
 
         try
         {
@@ -146,7 +170,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                                        .NoSync();
 
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("^^ GRAPHUSERUTIL: Successfully updated user ({id})", user.Id);
+                _logUpdated(_logger, user.Id, null);
 
             return updatedUser;
         }
@@ -174,7 +198,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         catch (Microsoft.Graph.Models.ODataErrors.ODataError e) when (e.ResponseStatusCode == 404)
         {
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("^^ GRAPHUSERUTIL: User ({id}) was not found", id);
+                _logMissing(_logger, id, null);
             return null;
         }
         catch (Exception e)
@@ -184,14 +208,14 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         }
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved user ({id})", id);
+            _logRetrieved(_logger, id, null);
         return user;
     }
 
     private async ValueTask<User?> InternalGet(string id, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieving user ({id}) ...", id);
+            _logRetrieving(_logger, id, null);
 
         User? user = await (await _graphClientUtil.Get(cancellationToken)
                                                   .NoSync()).Users[id]
@@ -219,17 +243,15 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                              }, cancellationToken)
                                                              .NoSync();
 
-        if (firstPage?.Value == null)
+        if (firstPage?.Value is not { } firstUsers)
             return [];
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved {count} users", firstPage.Value.Count);
+            _logPage(_logger, firstUsers.Count, null);
 
-        var users = new List<User>(firstPage.Value.Count);
+        var users = new List<User>(firstUsers.Count);
 
-        PageIterator<User, UserCollectionResponse>? pageIterator = PageIterator<User, UserCollectionResponse>.CreatePageIterator(await _graphClientUtil
-            .Get(cancellationToken)
-            .NoSync(), firstPage, user =>
+        PageIterator<User, UserCollectionResponse>? pageIterator = PageIterator<User, UserCollectionResponse>.CreatePageIterator(graphClient, firstPage, user =>
         {
             users.Add(user);
             return true;
@@ -239,7 +261,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                           .NoSync();
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Finished retrieving {count} total users", users.Count);
+            _logTotal(_logger, users.Count, null);
 
         return users;
     }
@@ -257,7 +279,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                                                          }, cancellationToken)
                                                                                          .NoSync();
 
-        if (getUserResponse == null || getUserResponse.Value.IsNullOrEmpty())
+        if (getUserResponse?.Value is not { Count: > 0 } results)
         {
             _logger.LogWarning("^^ GRAPHUSERUTIL: There are apparently no users in Graph at this time");
             return null;
@@ -265,14 +287,14 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
 
         _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved first user");
 
-        return getUserResponse.Value.FirstOrDefault();
+        return results[0];
     }
 
     // TODO: Probably a way to grab the user via userPrincipalName instead of filtering on identities
     public async ValueTask<User?> GetByEmail(string email, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieving user ({email}) ...", email);
+            _logEmail(_logger, email, null);
         string escapedEmail = email.Replace("'", "''", StringComparison.Ordinal);
 
         UserCollectionResponse? getUserResponse = await (await _graphClientUtil.Get(cancellationToken)
@@ -285,15 +307,15 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                                                          }, cancellationToken)
                                                                                          .NoSync();
 
-        if (getUserResponse == null || getUserResponse.Value.IsNullOrEmpty())
+        if (getUserResponse?.Value is not { Count: > 0 } results)
         {
-            _logger.LogWarning("^^ GRAPHUSERUTIL: Could not find user ({email})", email);
+            _logMissingEmail(_logger, email, null);
             return null;
         }
 
         _logger.LogDebug("^^ GRAPHUSERUTIL: Retrieved user");
 
-        return getUserResponse.Value.FirstOrDefault();
+        return results[0];
     }
 
     public async ValueTask Delete(string id, bool skipValidation = false, CancellationToken cancellationToken = default)
@@ -306,7 +328,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                 throw new EntityNotFoundException($"User ({id}) does not exist, cannot delete");
         }
 
-        _logger.LogInformation("^^ GRAPHUSERUTIL: Deleting user ({id}) ...", id);
+        _logDelete(_logger, id, null);
 
         await _backgroundQueue.QueueTask((util: _graphClientUtil, userId: id, logger: _logger), static async (s, ct) =>
                               {
@@ -316,7 +338,7 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
                                                           .NoSync();
 
                                   if (s.logger.IsEnabled(LogLevel.Debug))
-                                      s.logger.LogDebug("^^ GRAPHUSERUTIL: Deleted user ({id})", s.userId);
+                                      _logDeleted(s.logger, s.userId, null);
                               }, cancellationToken)
                               .NoSync();
     }
