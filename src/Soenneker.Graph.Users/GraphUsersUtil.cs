@@ -249,6 +249,15 @@ public sealed class GraphUsersUtil : IGraphUsersUtil
         if (_logger.IsEnabled(LogLevel.Debug))
             _logPage(_logger, firstUsers.Count, null);
 
+        if (string.IsNullOrEmpty(firstPage.OdataNextLink))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logTotal(_logger, firstUsers.Count, null);
+
+            return new List<User>(firstUsers);
+        }
+
         var users = new List<User>(firstUsers.Count);
 
         PageIterator<User, UserCollectionResponse>? pageIterator = PageIterator<User, UserCollectionResponse>.CreatePageIterator(graphClient, firstPage, user =>
