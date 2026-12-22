@@ -46,7 +46,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.3" />
+        <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.5" />
         <PackageReference Include="Soenneker.Exceptions.Suite" Version="11.0.711" />
         <PackageReference Include="Soenneker.Extensions.Enumerable" Version="11.0.725" />
         <PackageReference Include="Soenneker.Extensions.String" Version="11.0.858" />
